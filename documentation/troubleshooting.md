@@ -19,6 +19,11 @@
 | Isaac Lab 3.0: `--headless`, `--enable_cameras` unknown | 3.0 changed the CLI | use `--viz none` (headless) / `--viz kit` (window) |
 | ROS 2 bridge sees nothing | Isaac started from a shell with `/opt/ros/jazzy` sourced, or different `ROS_DOMAIN_ID` | start Isaac from a clean env (`start_isaac_sim.sh`), same domain on both sides |
 | A100/H100/H200 | no RT cores | Isaac Sim cannot render on them; use RTX GPUs |
+| `URDFCreateImportConfig ... wasn't registered` | Isaac Sim 6.x replaced the URDF import commands | `URDFImporter(URDFImporterConfig(...)).import_urdf()` → USD → `add_reference_to_stage` |
+| imported robot has no joints / "articulation root None" | the 6.x importer stores physics in a `Physics` variant set with no default | `prim.GetVariantSets().GetVariantSet("Physics").SetVariantSelection("physx")` |
+| `ROS2 Bridge startup failed … libament_index_cpp.so` | Isaac started from Python without its bundled ROS libraries on the path | `ROS_DISTRO=jazzy` + `LD_LIBRARY_PATH=…/isaacsim/exts/isaacsim.ros2.core/jazzy/lib` (`start_isaac_sim.sh` sets them) |
+| ROS 2 side sees nothing although the graph built | headless script finished before ROS listened (sim runs far faster than real time) | loop on wall-clock time, not a step count |
+| `Environment version v0 for Isaac-Cartpole-Direct doesn't exist` | Isaac Lab 3.0 dropped the `-v0` suffix | `Isaac-Cartpole-Direct`; training script is `scripts/reinforcement_learning/train.py --rl_library rsl_rl` |
 
 ## ROS 2 / colcon
 | Symptom | Cause | Fix |
@@ -37,6 +42,12 @@
 | two simulations interfere (clock, topics): a test "passed" with TF from a *leftover* simulator | Gazebo transport is not separated by `ROS_DOMAIN_ID` | run one Gazebo at a time; tests now set a unique `GZ_PARTITION` per run |
 | `gz_frame_id … not defined in SDF` warning | harmless in Harmonic; the frame id is still applied | ignore |
 | slow GUI on the CPU pod | software rendering (llvmpipe) | fine for learning; heavy camera scenes → GPU pod |
+
+## Nav2
+| Symptom | Cause | Fix |
+|---|---|---|
+| navigation never starts; `ros2 lifecycle get /bt_navigator` says `unconfigured`; endless "Timed out waiting for transform … map" | intermittent Nav2 start-up hang: the lifecycle manager process runs but never configures the servers (seen once in ~6 runs) | stop everything, `fastdds shm clean`, relaunch. `test_nav_slam.sh` now waits for `active` and relaunches once automatically |
+| `/amcl_pose` "missing" | AMCL publishes only when it updates, i.e. while the robot moves | listen while driving (the test counts updates during the drive) |
 
 ## ros2_control
 | Symptom | Cause | Fix |

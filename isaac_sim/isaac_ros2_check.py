@@ -53,20 +53,37 @@ cube = world.scene.add(DynamicCuboid(prim_path="/World/Cube", name="cube", posit
 check("2 scene", stage.GetPrimAtPath("/World/defaultGroundPlane").IsValid(), "ground plane + light + dynamic cube")
 
 # ---- 3. URDF import (same file Gazebo uses) ----
-import omni.kit.commands  # noqa: E402
+# Isaac Sim 6.x importer: URDF -> USD file (URDFImporter), then referenced into the stage.
+# (The 4.x/5.x "URDFParseAndImportFile" command API no longer exists.)
+from pxr import Usd  # noqa: E402
 
 enable_extension("isaacsim.asset.importer.urdf")
 app.update()
-ok, cfg = omni.kit.commands.execute("URDFCreateImportConfig")
-cfg.merge_fixed_joints = False
-cfg.fix_base = True
-cfg.make_default_prim = False
-cfg.default_drive_type = 1  # position drive
-cfg.default_drive_strength = 1e4
-cfg.default_position_drive_damping = 1e3
-ok, robot_path = omni.kit.commands.execute("URDFParseAndImportFile", urdf_path=args.urdf, import_config=cfg,
-                                           get_articulation_root=True)
-check("3 import robot (URDF)", bool(ok and robot_path), str(robot_path))
+from isaacsim.asset.importer.urdf import URDFImporter, URDFImporterConfig  # noqa: E402
+from isaacsim.core.utils.stage import add_reference_to_stage  # noqa: E402
+
+cfg = URDFImporterConfig(
+    urdf_path=os.path.abspath(args.urdf),
+    usd_path=os.path.join(args.out, "usd"),
+    fix_base=True,                    # arm bolted to the world, like in Gazebo
+    merge_fixed_joints=False,
+    joint_drive_type="force",
+    joint_target_type="position",     # position-controlled joints (PD drives)
+    override_joint_stiffness=1e4,
+    override_joint_damping=1e3,
+)
+usd_file = URDFImporter(cfg).import_urdf()
+robot_prim = add_reference_to_stage(usd_path=usd_file, prim_path="/World/lab_arm")
+# The 6.x importer puts physics in a variant set "Physics" (physx | mujoco | physics | none) with no
+# default selection. Select PhysX (Isaac Sim's engine), otherwise the robot has no joints/articulation.
+robot_prim.GetVariantSets().GetVariantSet("Physics").SetVariantSelection("physx")
+app.update()
+robot_path = None
+for prim in Usd.PrimRange(stage.GetPrimAtPath("/World/lab_arm")):
+    if prim.HasAPI(UsdPhysics.ArticulationRootAPI):
+        robot_path = str(prim.GetPath())
+        break
+check("3 import robot (URDF)", robot_path is not None, f"{os.path.basename(usd_file)} -> articulation root {robot_path}")
 
 from isaacsim.core.prims import SingleArticulation  # noqa: E402
 
@@ -79,8 +96,10 @@ cam = Camera(prim_path="/World/Camera", position=np.array([2.0, 2.0, 1.5]), reso
              frequency=20)
 world.reset()
 cam.initialize()
-cam.set_world_pose(position=np.array([2.0, 2.0, 1.5]),
-                   orientation=np.array([0.88, -0.17, 0.12, 0.42]), camera_axes="world")
+# aim the camera at the arm + cube with a look-at (eye -> target) instead of a hand-made quaternion
+from isaacsim.core.utils.viewports import set_camera_view  # noqa: E402
+
+set_camera_view(eye=np.array([1.6, 1.6, 1.2]), target=np.array([0.3, 0.3, 0.35]), camera_prim_path="/World/Camera")
 z0 = cube.get_world_pose()[0][2]
 for _ in range(240):
     world.step(render=True)
@@ -148,11 +167,19 @@ check("9 ROS 2 bridge", True, "OmniGraph: /clock, /isaac/joint_states (pub), /is
 print("READY_FOR_ROS2", flush=True)
 
 world.play()
-steps = int(args.run_seconds * 60)
-for i in range(steps):
-    world.step(render=args.gui)
-    if i % 120 == 0:
+# run for real (wall-clock) seconds: headless physics runs much faster than real time, and external ROS 2
+# nodes need the simulator to stay alive long enough to talk to it
+import time  # noqa: E402
+
+t_end, t_next = time.time() + args.run_seconds, 0.0
+while time.time() < t_end:
+    # render=True also runs a full app update, which is what evaluates the OmniGraph (the ROS 2 bridge nodes).
+    # With render=False only physics steps, so nothing is ever published.
+    world.step(render=True)
+    if time.time() >= t_next:
+        t_next = time.time() + 1.0
         q = arm.get_joint_positions()
-        print(f"STATE t={i/60:.1f}s shoulder={q[names.index('shoulder_joint')]:.3f} elbow={q[names.index('elbow_joint')]:.3f}", flush=True)
+        print(f"STATE wall={args.run_seconds - (t_end - time.time()):.0f}s sim={world.current_time:.1f}s "
+              f"shoulder={q[names.index('shoulder_joint')]:.3f} elbow={q[names.index('elbow_joint')]:.3f}", flush=True)
 app.close()
 sys.exit(0)

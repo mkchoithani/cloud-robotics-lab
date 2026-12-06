@@ -32,5 +32,10 @@
 4. Prefer Community Cloud GPUs when available (about half the price). The skill tries them.
 5. `datasets/` stays on the pod and is not synced back. Keep big data out of the Mac repo, or plan storage separately.
 
-## Actual cost of building this lab (2026-12-06)
-See the final report at the end of this file (filled in after teardown).
+## Actual cost of building this lab (2026-12-06, from the Runpod balance)
+| Session | What ran | Cost |
+|---|---|---|
+| Build day 1 | CPU workstation ~2.5 h + three GPU pods (validation, skill rebuild test) ~1.5 h in total | **$0.64** (balance $129.86 → $129.22) |
+| Finishing session | GPU pod for the Isaac tests (see the git log for the date) | see the commit message of that session |
+
+Idle cost between sessions: **$0** (no pods, no volumes).

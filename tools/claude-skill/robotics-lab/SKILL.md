@@ -72,7 +72,9 @@ Report the commit hash.
 
 ## Gotchas (all hit for real; details in documentation/troubleshooting.md)
 - **Isaac Sim 5.1 crashes on driver 595** (the whole Runpod RTX fleet now). Use **Isaac Sim 6.2 + Isaac Lab 3.0** (`40_isaac.sh`).
-- **Isaac Lab 3.0 flags:** `--viz none` (headless) / `--viz kit` (window); there is no `--headless`. Task names end in `-v0`, e.g. `Isaac-Cartpole-Direct-v0`.
+- **Isaac Lab 3.0 flags:** `--viz none` (headless) / `--viz kit` (window); there is no `--headless`. Task names have **no** `-v0` suffix in 3.0, e.g. `Isaac-Cartpole-Direct` (list them with `start_isaac_lab.sh list`).
+- **Isaac Sim 6.2 Python API:** URDF import is `URDFImporter(URDFImporterConfig(...)).import_urdf()` → USD → `add_reference_to_stage`, then select the `Physics` variant `physx`. The bridge needs `ROS_DISTRO=jazzy` + `LD_LIBRARY_PATH=/root/env_isaaclab/lib/python3.12/site-packages/isaacsim/exts/isaacsim.ros2.core/jazzy/lib`. Headless sims outrun real time, so loop on wall-clock time when ROS must talk to them, and step with `world.step(render=True)`: only a full app update evaluates OmniGraph, so with `render=False` the bridge publishes nothing. Working example: `~/robotics_lab/isaac_sim/isaac_ros2_check.py`.
+- **Isaac Lab 3.0 training:** `scripts/reinforcement_learning/train.py --rl_library rsl_rl --task Isaac-Cartpole-Direct --viz none`.
 - **Isaac environment:** run Isaac from a shell **without** `/opt/ros/jazzy` sourced, so the bundled Jazzy bridge is used. Use the same `ROS_DOMAIN_ID` as the ROS side.
 - **SSH over the tunnel:** scripted SSH calls use `-o ClearAllForwardings=yes`, because the VNC LocalForward clashes.
 - **Gazebo:**

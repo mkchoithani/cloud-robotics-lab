@@ -4,7 +4,7 @@ usage: nav_goals.py <localizer: slam_toolbox|amcl> x1,y1 [x2,y2 ...]"""
 import math
 import sys
 import rclpy
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 from rclpy.duration import Duration
 from tf2_ros import Buffer, TransformListener
@@ -26,6 +26,8 @@ def main():
     nav = BasicNavigator()
     tf = Buffer()
     TransformListener(tf, nav)
+    amcl_count = [0]   # AMCL publishes /amcl_pose only while it updates (robot moving), so count during the run
+    nav.create_subscription(PoseWithCovarianceStamped, 'amcl_pose', lambda m: amcl_count.__setitem__(0, amcl_count[0] + 1), 10)
     if localizer == 'amcl':
         nav.setInitialPose(pose(nav, 0.0, 0.0))
     nav.waitUntilNav2Active(localizer=localizer)
@@ -49,6 +51,8 @@ def main():
         fails += 0 if ok else 1
         print(f"{'PASS' if ok else 'FAIL'}  goal {i} ({x:.1f},{y:.1f})  result={res.name if hasattr(res,'name') else res}  "
               f"final=({fx:.2f},{fy:.2f}) error={err:.2f} m  planned path={plen:.2f} m", flush=True)
+    if localizer == 'amcl':
+        print(f"AMCL_POSE_COUNT {amcl_count[0]}", flush=True)
     nav.destroy_node()
     rclpy.shutdown()
     sys.exit(fails)

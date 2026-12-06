@@ -16,7 +16,10 @@ trap stop_isaac EXIT
 ( set +u; source /opt/ros/jazzy/setup.bash; source "$LAB/ros2_ws/install/setup.bash"
   xacro "$(ros2 pkg prefix lab_arm)/share/lab_arm/urdf/arm.urdf.xacro" > /tmp/lab_arm.urdf )
 # Isaac runs WITHOUT the system ROS environment (it uses its bundled Jazzy libraries)
+# Isaac's bundled ROS 2 Jazzy libraries must be on LD_LIBRARY_PATH when Isaac Sim is started from Python
+ISAAC_ROS_LIB=/root/env_isaaclab/lib/python3.12/site-packages/isaacsim/exts/isaacsim.ros2.core/jazzy/lib
 env -i HOME=/root PATH=/usr/local/bin:/usr/bin:/bin DISPLAY=${DISPLAY:-:1} ROS_DOMAIN_ID=$ROS_DOMAIN_ID \
+  ROS_DISTRO=jazzy LD_LIBRARY_PATH=$ISAAC_ROS_LIB \
   OMNI_KIT_ACCEPT_EULA=YES OMNI_KIT_ALLOW_ROOT=1 RMW_IMPLEMENTATION=rmw_fastrtps_cpp \
   NVIDIA_DRIVER_CAPABILITIES=all \
   /root/env_isaaclab/bin/python "$LAB/isaac_sim/isaac_ros2_check.py" --urdf /tmp/lab_arm.urdf --run_seconds 90 --out /tmp/isaac_check \
@@ -45,7 +48,7 @@ stop_isaac; sleep 5
 # ---- Isaac Lab: short Cartpole training ----
 cd /root/IsaacLab
 TRAIN=$(ls scripts/reinforcement_learning/rsl_rl/train.py 2>/dev/null || ls scripts/reinforcement_learning/train.py)
-ARGS="--task Isaac-Cartpole-Direct-v0 --viz none --max_iterations 30"
+ARGS="--task Isaac-Cartpole-Direct --viz none --max_iterations 30"
 [ "$TRAIN" = scripts/reinforcement_learning/train.py ] && ARGS="--rl_library rsl_rl $ARGS"
 env -u ROS_DISTRO -u AMENT_PREFIX_PATH -u PYTHONPATH -u LD_LIBRARY_PATH -u CMAKE_PREFIX_PATH OMNI_KIT_ACCEPT_EULA=YES \
   bash -c "source /root/env_isaaclab/bin/activate && timeout 1200 ./isaaclab.sh -p $TRAIN $ARGS" > /tmp/isaaclab_train.log 2>&1

@@ -48,5 +48,16 @@ Camera/LiDAR/IMU publishers exist as OmniGraph nodes too (`ROS2CameraHelper`, `R
 for photoreal perception, contact-rich manipulation and reinforcement learning, sending the same ROS 2 topics.
 Numbers measured in one simulator do **not** transfer automatically to the other (friction, contact, actuator models differ).
 
-## Verified results
-See the "Isaac" section of the final test report in `test_results/` (written by `test_isaac.sh`).
+## Verified results (`scripts/tests/test_isaac.sh`, 13/13 PASS, RTX PRO 4500, driver 595.112.07)
+| Test | Result |
+|---|---|
+| Isaac → ROS 2 `/clock` | received by `ros2 topic echo` in a normal ROS 2 terminal |
+| Isaac → ROS 2 `/isaac/joint_states` | shoulder, elbow, wrist, gripper |
+| ROS 2 → Isaac `/isaac/joint_command` | arm moved to shoulder −0.499 / elbow 1.000 (target −0.5 / 1.0) |
+
+Three things had to be right (all now in `start_isaac_sim.sh`, `test_isaac.sh` and `isaac_ros2_check.py`):
+1. Isaac started without `/opt/ros/jazzy` sourced, **but** with `ROS_DISTRO=jazzy` and
+   `LD_LIBRARY_PATH=/root/env_isaaclab/lib/python3.12/site-packages/isaacsim/exts/isaacsim.ros2.core/jazzy/lib`.
+   Otherwise you get "ROS2 Bridge startup failed … libament_index_cpp.so".
+2. Standalone scripts step with `world.step(render=True)`, so OmniGraph (the bridge nodes) is evaluated.
+3. Scripts that external ROS 2 nodes talk to must keep running in real (wall-clock) time.

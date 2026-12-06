@@ -58,7 +58,7 @@ Each block lists what to **build**; the files named already exist in `~/robotics
 |---|---|
 | 41 | Isaac Sim tour: `start_isaac_sim.sh`; build a scene; import `lab_arm` URDF (see `isaac_sim/isaac_ros2_check.py`) |
 | 42 | ROS 2 bridge: drive the Isaac arm from a ROS 2 node (`/isaac/joint_command`) |
-| 43 | Isaac Lab: train Cartpole (`start_isaac_lab.sh train Isaac-Cartpole-Direct-v0`), then play it |
+| 43 | Isaac Lab: train Cartpole (`start_isaac_lab.sh train Isaac-Cartpole-Direct`), then play it |
 | 44 | Read the Cartpole env: observations, actions, rewards, terminations; change a reward and retrain |
 | 45 | Domain randomization: randomize mass/friction; see the effect on robustness |
 | 46–47 | Built-in locomotion: train a quadruped (e.g. ANYmal flat terrain) for a short run (ask before long runs) |

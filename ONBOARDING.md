@@ -51,7 +51,7 @@ check_environment.sh                    # should show 0 FAIL
 start_mobile_robot.sh sim               # Gazebo + RViz; drive: ros2 run teleop_twist_keyboard teleop_twist_keyboard
 start_mobile_robot.sh slam              # map + navigate; click "2D Goal Pose" in RViz
 start_humanoid.sh mock                  # then: ros2 run lab_humanoid pose_demo.py all
-start_isaac_lab.sh train Isaac-Cartpole-Direct-v0 --max_iterations 50   # GPU pod only
+start_isaac_lab.sh train Isaac-Cartpole-Direct --max_iterations 50   # GPU pod only
 ```
 Then follow `documentation/learning_roadmap_60_days.md`.
 

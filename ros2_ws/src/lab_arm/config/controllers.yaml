@@ -1,0 +1,41 @@
+# ros2_control controllers for lab_arm. Only one controller may own a joint's command
+# interface at a time: arm_controller (position trajectories) is active by default;
+# switch to velocity_controller or effort_controller with `ros2 control switch_controllers`.
+controller_manager:
+  ros__parameters:
+    update_rate: 200
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+    arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    velocity_controller:
+      type: velocity_controllers/JointGroupVelocityController
+    effort_controller:
+      type: effort_controllers/JointGroupEffortController
+    gripper_controller:
+      type: position_controllers/JointGroupPositionController
+
+arm_controller:
+  ros__parameters:
+    joints: [shoulder_joint, elbow_joint, wrist_joint]
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    allow_partial_joints_goal: true
+    constraints:
+      goal_time: 1.0
+      stopped_velocity_tolerance: 0.05
+      shoulder_joint: {goal: 0.05}
+      elbow_joint: {goal: 0.05}
+      wrist_joint: {goal: 0.05}
+
+velocity_controller:
+  ros__parameters:
+    joints: [shoulder_joint, elbow_joint, wrist_joint]
+
+effort_controller:
+  ros__parameters:
+    joints: [shoulder_joint, elbow_joint, wrist_joint]
+
+gripper_controller:
+  ros__parameters:
+    joints: [gripper_joint]

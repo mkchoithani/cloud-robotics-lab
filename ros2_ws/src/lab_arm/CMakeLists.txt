@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.8)
+project(lab_arm)
+find_package(ament_cmake REQUIRED)
+install(DIRECTORY urdf launch config rviz DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/joint_wave.py DESTINATION lib/${PROJECT_NAME})
+ament_package()

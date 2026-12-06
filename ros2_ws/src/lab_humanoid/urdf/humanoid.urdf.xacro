@@ -1,0 +1,114 @@
+<?xml version="1.0"?>
+<!-- lab_humanoid: starter humanoid, ~1.1 m, 15.4 kg, 21 actuated revolute joints.
+     DoF: neck yaw+pitch (2) | waist yaw (1) | per arm: shoulder pitch, shoulder roll, elbow pitch (3x2)
+          per leg: hip yaw, hip roll, hip pitch, knee pitch, ankle pitch, ankle roll (6x2)
+     Joint limits (effort Nm / velocity rad/s) are first guesses for servo sizing, see
+     documentation/servo_motor_architecture.md. They are NOT measured from real motors.
+     hardware:=mock     ros2_control mock_components (no physics: "virtual servos" that obey commands)
+     hardware:=gazebo   gz_ros2_control in Gazebo Harmonic (physics)
+     fixed_base:=true   bolts the pelvis to the world (robot on a test stand: no balance needed) -->
+<robot name="lab_humanoid" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="hardware" default="none"/>
+  <xacro:arg name="fixed_base" default="true"/>
+  <xacro:property name="hw" value="$(arg hardware)"/>
+
+  <xacro:macro name="box_link" params="name sx sy sz mass xyz:='0 0 0' rgba:='0.75 0.75 0.8 1'">
+    <link name="${name}">
+      <visual><origin xyz="${xyz}"/><geometry><box size="${sx} ${sy} ${sz}"/></geometry><material name="${name}_m"><color rgba="${rgba}"/></material></visual>
+      <collision><origin xyz="${xyz}"/><geometry><box size="${sx} ${sy} ${sz}"/></geometry></collision>
+      <inertial><origin xyz="${xyz}"/><mass value="${mass}"/>
+        <inertia ixx="${mass*(sy*sy+sz*sz)/12}" iyy="${mass*(sx*sx+sz*sz)/12}" izz="${mass*(sx*sx+sy*sy)/12}" ixy="0" ixz="0" iyz="0"/></inertial>
+    </link>
+  </xacro:macro>
+  <xacro:macro name="small_link" params="name mass:=0.15">
+    <link name="${name}">
+      <visual><geometry><sphere radius="0.03"/></geometry><material name="${name}_m"><color rgba="0.2 0.2 0.25 1"/></material></visual>
+      <collision><geometry><sphere radius="0.03"/></geometry></collision>
+      <inertial><mass value="${mass}"/><inertia ixx="5e-5" iyy="5e-5" izz="5e-5" ixy="0" ixz="0" iyz="0"/></inertial>
+    </link>
+  </xacro:macro>
+  <xacro:macro name="rjoint" params="name parent child xyz axis lo hi effort vel">
+    <joint name="${name}" type="revolute">
+      <parent link="${parent}"/><child link="${child}"/><origin xyz="${xyz}"/><axis xyz="${axis}"/>
+      <limit lower="${lo}" upper="${hi}" effort="${effort}" velocity="${vel}"/><dynamics damping="0.5" friction="0.05"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- ===== trunk ===== -->
+  <xacro:if value="$(arg fixed_base)">
+    <link name="world"/>
+    <joint name="stand" type="fixed"><parent link="world"/><child link="pelvis"/><origin xyz="0 0 1.0"/></joint>
+  </xacro:if>
+  <xacro:box_link name="pelvis" sx="0.18" sy="0.26" sz="0.10" mass="2.0" rgba="0.3 0.3 0.35 1"/>
+  <xacro:box_link name="torso" sx="0.18" sy="0.30" sz="0.32" mass="4.0" xyz="0 0 0.16" rgba="0.2 0.45 0.85 1"/>
+  <xacro:rjoint name="waist_yaw" parent="pelvis" child="torso" xyz="0 0 0.06" axis="0 0 1" lo="-1.0" hi="1.0" effort="40" vel="3"/>
+  <xacro:small_link name="neck"/>
+  <xacro:rjoint name="neck_yaw" parent="torso" child="neck" xyz="0 0 0.35" axis="0 0 1" lo="-1.4" hi="1.4" effort="4" vel="4"/>
+  <xacro:box_link name="head" sx="0.14" sy="0.14" sz="0.16" mass="0.8" xyz="0 0 0.09" rgba="0.9 0.9 0.92 1"/>
+  <xacro:rjoint name="neck_pitch" parent="neck" child="head" xyz="0 0 0.02" axis="0 1 0" lo="-0.6" hi="0.8" effort="4" vel="4"/>
+  <link name="head_camera"/>
+  <joint name="head_camera_fixed" type="fixed"><parent link="head"/><child link="head_camera"/><origin xyz="0.07 0 0.10"/></joint>
+
+  <!-- ===== arms ===== -->
+  <xacro:macro name="arm" params="side s">
+    <xacro:small_link name="${side}_shoulder"/>
+    <xacro:rjoint name="${side}_shoulder_pitch" parent="torso" child="${side}_shoulder" xyz="0 ${s*0.18} 0.28" axis="0 1 0" lo="-3.0" hi="1.2" effort="12" vel="4"/>
+    <xacro:box_link name="${side}_upper_arm" sx="0.06" sy="0.06" sz="0.24" mass="0.7" xyz="0 0 -0.12"/>
+    <xacro:rjoint name="${side}_shoulder_roll" parent="${side}_shoulder" child="${side}_upper_arm" xyz="0 ${s*0.03} 0" axis="1 0 0" lo="${-0.3 if s>0 else -2.8}" hi="${2.8 if s>0 else 0.3}" effort="12" vel="4"/>
+    <xacro:box_link name="${side}_forearm" sx="0.05" sy="0.05" sz="0.22" mass="0.5" xyz="0 0 -0.11"/>
+    <xacro:rjoint name="${side}_elbow_pitch" parent="${side}_upper_arm" child="${side}_forearm" xyz="0 0 -0.24" axis="0 1 0" lo="-2.4" hi="0.0" effort="8" vel="5"/>
+    <link name="${side}_hand"/>
+    <joint name="${side}_hand_fixed" type="fixed"><parent link="${side}_forearm"/><child link="${side}_hand"/><origin xyz="0 0 -0.23"/></joint>
+  </xacro:macro>
+  <xacro:arm side="left" s="1"/>
+  <xacro:arm side="right" s="-1"/>
+
+  <!-- ===== legs ===== -->
+  <xacro:macro name="leg" params="side s">
+    <xacro:small_link name="${side}_hip_yaw_link"/>
+    <xacro:rjoint name="${side}_hip_yaw" parent="pelvis" child="${side}_hip_yaw_link" xyz="0 ${s*0.09} -0.06" axis="0 0 1" lo="-0.6" hi="0.6" effort="30" vel="3"/>
+    <xacro:small_link name="${side}_hip_roll_link"/>
+    <xacro:rjoint name="${side}_hip_roll" parent="${side}_hip_yaw_link" child="${side}_hip_roll_link" xyz="0 0 -0.04" axis="1 0 0" lo="-0.5" hi="0.5" effort="40" vel="3"/>
+    <xacro:box_link name="${side}_thigh" sx="0.08" sy="0.08" sz="0.34" mass="1.2" xyz="0 0 -0.17"/>
+    <xacro:rjoint name="${side}_hip_pitch" parent="${side}_hip_roll_link" child="${side}_thigh" xyz="0 0 0" axis="0 1 0" lo="-1.8" hi="0.6" effort="40" vel="3"/>
+    <xacro:box_link name="${side}_shin" sx="0.07" sy="0.07" sz="0.32" mass="0.9" xyz="0 0 -0.16"/>
+    <xacro:rjoint name="${side}_knee_pitch" parent="${side}_thigh" child="${side}_shin" xyz="0 0 -0.34" axis="0 1 0" lo="0.0" hi="2.3" effort="40" vel="4"/>
+    <xacro:small_link name="${side}_ankle_link" mass="0.1"/>
+    <xacro:rjoint name="${side}_ankle_pitch" parent="${side}_shin" child="${side}_ankle_link" xyz="0 0 -0.32" axis="0 1 0" lo="-0.9" hi="0.7" effort="20" vel="4"/>
+    <xacro:box_link name="${side}_foot" sx="0.20" sy="0.09" sz="0.03" mass="0.4" xyz="0.03 0 -0.04"/>
+    <xacro:rjoint name="${side}_ankle_roll" parent="${side}_ankle_link" child="${side}_foot" xyz="0 0 0" axis="1 0 0" lo="-0.4" hi="0.4" effort="15" vel="4"/>
+  </xacro:macro>
+  <xacro:leg side="left" s="1"/>
+  <xacro:leg side="right" s="-1"/>
+
+  <!-- ===== ros2_control: same joint list for every back-end ===== -->
+  <xacro:property name="joints" value="${['neck_yaw','neck_pitch','waist_yaw'] + [p+j for p in ['left_','right_'] for j in ['shoulder_pitch','shoulder_roll','elbow_pitch']] + [p+j for p in ['left_','right_'] for j in ['hip_yaw','hip_roll','hip_pitch','knee_pitch','ankle_pitch','ankle_roll']]}"/>
+  <xacro:macro name="ctrl_joints" params="names">
+    <xacro:if value="${names}">
+      <joint name="${names[0]}">
+        <command_interface name="position"/>
+        <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+      </joint>
+      <xacro:ctrl_joints names="${names[1:]}"/>
+    </xacro:if>
+  </xacro:macro>
+  <xacro:unless value="${hw == 'none'}">
+    <ros2_control name="LabHumanoid" type="system">
+      <hardware>
+        <xacro:if value="${hw == 'mock'}"><plugin>mock_components/GenericSystem</plugin></xacro:if>
+        <xacro:if value="${hw == 'gazebo'}"><plugin>gz_ros2_control/GazeboSimSystem</plugin></xacro:if>
+        <!-- real robot later, e.g. <plugin>dynamixel_hardware_interface/DynamixelHardware</plugin> or your own -->
+      </hardware>
+      <xacro:ctrl_joints names="${joints}"/>
+    </ros2_control>
+  </xacro:unless>
+  <xacro:if value="${hw == 'gazebo'}">
+    <gazebo>
+      <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+        <parameters>$(find lab_humanoid)/config/controllers.yaml</parameters>
+      </plugin>
+    </gazebo>
+  </xacro:if>
+</robot>

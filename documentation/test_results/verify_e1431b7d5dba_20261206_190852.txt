@@ -1,0 +1,28 @@
+Robotics lab verification — 2026-12-06T19:08:53Z — host e1431b7d5dba
+================================================================================
+PASS             Ubuntu                   Ubuntu 24.04.4 LTS x86_64
+PASS             Python                   Python 3.12.3
+PASS             GCC/G++                  compiled+ran C and C++17 (13.3.0)
+PASS             CMake                    configured+built (3.28.3)
+PASS             Git                      git version 2.43.0
+PASS             ROS 2 Jazzy              rclcpp 28.1.21, 457 packages
+PASS             Colcon                   colcon-core 0.21.1:
+PASS             Rosdep                   resolves keys (rclcpp)
+PASS             Gazebo Harmonic          Gazebo Sim, version 8.11.0, 500 headless iterations
+PASS             ros_gz                   ros_gz_sim/bridge/image/interfaces present
+PASS             RViz 2                   started on remote desktop :1 (llvmpipe (LLVM 20.1.2, 256 bits))
+PASS             URDF/Xacro               xacro+check_urdf on lab_arm
+PASS             TF2                      tf2_ros (C++ + Python) importable
+PASS             ROS 2 Control            8/8 packages (incl. gz_ros2_control; mock hardware via hardware_interface)
+PASS             Navigation2              nav2_bringup, amcl, map_server present
+PASS             SLAM Toolbox             present
+PASS             robot_localization       present
+NOT APPLICABLE   GPU visibility           CPU workstation (no GPU by design)
+NOT APPLICABLE   NVIDIA driver            CPU workstation
+NOT APPLICABLE   Isaac Sim                runs on the GPU pod
+NOT APPLICABLE   Isaac Lab                runs on the GPU pod
+PASS             Remote: SSH              sshd up, key-only (passwords disabled)
+PASS             Remote: desktop          VNC :1 on localhost only (reach via SSH tunnel)
+NOT APPLICABLE   Persistent storage       by design: pods are disposable; ~/robotics_lab lives on the Mac (skill: save/restore)
+================================================================================
+SUMMARY: 19 PASS, 0 FAIL, 0 NOT INSTALLED, 5 NOT APPLICABLE   (report: /root/robotics_lab/documentation/test_results/verify_e1431b7d5dba_20261206_190852.txt)

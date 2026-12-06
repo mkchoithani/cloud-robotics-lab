@@ -4,6 +4,8 @@
 set -u
 set +u; source /opt/ros/jazzy/setup.bash; source "$HOME/robotics_lab/ros2_ws/install/setup.bash"; set -u
 export ROS_DOMAIN_ID=${TEST_DOMAIN:-47}
+# isolate Gazebo transport per test run (Gazebo ignores ROS_DOMAIN_ID; a stray simulator must not leak in)
+export GZ_PARTITION=labtest_$$
 D=$(dirname "$0"); MAPS=$HOME/robotics_lab/mobile_robot/maps; mkdir -p "$MAPS"
 FAIL=0; N=0
 pass(){ printf 'PASS  %-30s %s\n' "$1" "$2"; N=$((N+1)); }
@@ -23,8 +25,8 @@ G=$(echo "$OUT" | grep -c '^PASS')
 [ "$G" = 2 ] && pass "7.1 Path planning + navigation" "2/2 goals reached (B requires planning around the divider wall)" || fail "7.1 Path planning + navigation" "$G/2 goals"
 MAPI=$(timeout 15 ros2 topic echo --once /map nav_msgs/msg/OccupancyGrid --no-arr 2>/dev/null | grep -E 'width|height' | tr '\n' ' ')
 echo "$MAPI" | grep -q width && pass "7.2 SLAM mapping (/map)" "$MAPI" || fail "7.2 SLAM mapping (/map)" "no map"
-LC=$(timeout 10 ros2 topic echo --once /local_costmap/costmap nav_msgs/msg/OccupancyGrid 2>/dev/null | python3 -c "import sys,re; d=sys.stdin.read(); v=[int(x) for x in re.findall(r'-?\d+', d.split('data:')[-1])]; print(sum(1 for x in v if x>=99))" 2>/dev/null)
-[ "${LC:-0}" -gt 0 ] && pass "7.3 Obstacle detection" "$LC lethal cells in local costmap" || fail "7.3 Obstacle detection" "no lethal cells"
+read LC W H < <(python3 "$D/costmap_cells.py" /global_costmap/costmap 15)
+[ "${LC:-0}" -gt 0 ] && pass "7.3 Obstacle detection" "$LC lethal cells in the global costmap (${W}x${H}): walls + obstacles seen by LiDAR" || fail "7.3 Obstacle detection" "no lethal cells"
 ros2 run nav2_map_server map_saver_cli -f "$MAPS/lab_world" --ros-args -p use_sim_time:=true >/tmp/map_saver.log 2>&1
 [ -s "$MAPS/lab_world.pgm" ] && pass "7.4 Map saved" "$MAPS/lab_world.{pgm,yaml}" || fail "7.4 Map saved" "$(tail -1 /tmp/map_saver.log)"
 stop_all

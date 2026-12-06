@@ -3,6 +3,8 @@
 set -u
 set +u; source /opt/ros/jazzy/setup.bash; source "$HOME/robotics_lab/ros2_ws/install/setup.bash"; set -u
 export ROS_DOMAIN_ID=${TEST_DOMAIN:-43}
+# isolate Gazebo transport per test run (Gazebo ignores ROS_DOMAIN_ID; a stray simulator must not leak in)
+export GZ_PARTITION=labtest_$$
 FAIL=0; L=/tmp/test_gazebo_diffbot.log
 pass(){ printf 'PASS  %-30s %s\n' "$1" "$2"; }
 fail(){ printf 'FAIL  %-30s %s\n' "$1" "$2"; FAIL=$((FAIL+1)); }

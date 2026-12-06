@@ -26,7 +26,7 @@
 | `Invalid email "x@localhost"` during build | catkin_pkg requires a TLD in `<maintainer email>` | use e.g. `name@example.com` |
 | `executable 'x.py' not found on the libexec directory` | script not executable (and `--symlink-install` links to the source file) | `chmod +x` the script in `src/` |
 | launch fails: "executed command showed stderr output … xacro" | xacro printed a warning (e.g. a macro parameter named `len`, which shadows a Python builtin) | rename the parameter; `xacro file.xacro >/dev/null` must print nothing |
-| `ros2 topic echo` output breaks YAML parsing in scripts | extra status lines | read messages with a tiny rclpy node (`scripts/tests/joint_value.py`) |
+| `ros2 topic echo` output breaks YAML parsing in scripts | extra status lines | read messages with a tiny rclpy node (`scripts/tests/joint_value.py`, `costmap_cells.py`) |
 | nodes don't see each other | different `ROS_DOMAIN_ID` | `echo $ROS_DOMAIN_ID` in both terminals (tests use 42–49 on purpose) |
 
 ## Gazebo Harmonic
@@ -34,7 +34,7 @@
 |---|---|---|
 | IMU (or any sensor) missing | its link had no `<inertial>`, so URDF→SDF dropped the link and the sensor | give every sensor link a small mass + inertia |
 | robot keeps driving after the command stops | Gazebo's DiffDrive holds the last `cmd_vel` | always publish a zero Twist to stop |
-| two simulations interfere (clock, topics) | Gazebo transport is not separated by `ROS_DOMAIN_ID` | run one Gazebo at a time, or set `GZ_PARTITION` per simulation |
+| two simulations interfere (clock, topics): a test "passed" with TF from a *leftover* simulator | Gazebo transport is not separated by `ROS_DOMAIN_ID` | run one Gazebo at a time; tests now set a unique `GZ_PARTITION` per run |
 | `gz_frame_id … not defined in SDF` warning | harmless in Harmonic; the frame id is still applied | ignore |
 | slow GUI on the CPU pod | software rendering (llvmpipe) | fine for learning; heavy camera scenes → GPU pod |
 

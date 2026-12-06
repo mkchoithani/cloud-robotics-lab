@@ -1,0 +1,86 @@
+Robotics lab verification — 2026-12-06T19:09:16Z — host e1431b7d5dba
+================================================================================
+PASS             Ubuntu                   Ubuntu 24.04.4 LTS x86_64
+PASS             Python                   Python 3.12.3
+PASS             GCC/G++                  compiled+ran C and C++17 (13.3.0)
+PASS             CMake                    configured+built (3.28.3)
+PASS             Git                      git version 2.43.0
+PASS             ROS 2 Jazzy              rclcpp 28.1.21, 457 packages
+PASS             Colcon                   colcon-core 0.21.1:
+PASS             Rosdep                   resolves keys (rclcpp)
+PASS             Gazebo Harmonic          Gazebo Sim, version 8.11.0, 500 headless iterations
+PASS             ros_gz                   ros_gz_sim/bridge/image/interfaces present
+PASS             RViz 2                   started on remote desktop :1 (llvmpipe (LLVM 20.1.2, 256 bits))
+PASS             URDF/Xacro               xacro+check_urdf on lab_arm
+PASS             TF2                      tf2_ros (C++ + Python) importable
+PASS             ROS 2 Control            8/8 packages (incl. gz_ros2_control; mock hardware via hardware_interface)
+PASS             Navigation2              nav2_bringup, amcl, map_server present
+PASS             SLAM Toolbox             present
+PASS             robot_localization       present
+NOT APPLICABLE   GPU visibility           CPU workstation (no GPU by design)
+NOT APPLICABLE   NVIDIA driver            CPU workstation
+NOT APPLICABLE   Isaac Sim                runs on the GPU pod
+NOT APPLICABLE   Isaac Lab                runs on the GPU pod
+PASS             Remote: SSH              sshd up, key-only (passwords disabled)
+PASS             Remote: desktop          VNC :1 on localhost only (reach via SSH tunnel)
+NOT APPLICABLE   Persistent storage       by design: pods are disposable; ~/robotics_lab lives on the Mac (skill: save/restore)
+--------------------------------------------------------------------------------
+>>> test_ros2_basics
+PASS  1 ROS 2 version                    ROS_DISTRO=jazzy, rclcpp 28.1.21
+PASS  2 ROS 2 environment                AMENT_PREFIX_PATH ok, RMW=default
+PASS  3 ROS 2 CLI                        ros2 pkg list -> 457 packages
+PASS  4 Node discovery                   /talker found
+PASS  5 Topic discovery                  /chatter found
+PASS  6 Publisher/subscriber             received: 'Hello World: 1833'
+PASS  7 Service communication            2 + 3 -> sum=5
+PASS  8 Action communication             Fibonacci(5) -> - 0
+PASS  9 Python node (custom pkg)         lab_basics_py talker -> listener
+PASS  10 C++ node (custom pkg)           lab_basics_cpp talker -> listener
+RESULT: 10/10 passed
+PASS             suite:test_ros2_basics   all tests passed
+>>> test_gazebo_diffbot
+PASS  1 Gazebo Harmonic starts       Gazebo Sim, version 8.11.0
+PASS  2 World loaded                 world 'lab_world' services up
+PASS  3+4 Robot spawned (URDF)       models: - ground_plane - walls - box1 - cyl1 - box2 - diffbot
+PASS  5+6 cmd_vel moves robot        odom x -1.0705631655316885e-08 -> 1.5383999893087354 (moved 1.538 m)
+PASS  7+8 LiDAR /scan bridged        LaserScan frame lidar_link, 1 publisher
+PASS  9 Camera /camera/image         height: 480 width: 640 
+PASS  10 IMU /imu                    Imu frame imu_link
+PASS  11 TF2 odom->lidar_link        - Translation: [7.520, 5.724, 0.185] - Rotation: in Quaternion (xyzw) [0.000, 0.000, 0.328, 0.945] 
+PASS  12a joint_states               wheel joints published
+RESULT: 11/11 passed  (RViz display is checked separately with a screenshot)
+PASS             suite:test_gazebo_diffbot all tests passed
+>>> test_arm_control
+PASS  5.1 URDF valid (check_urdf)      7 child links, root link 'world'
+PASS  5.2 Joint types present          revolute=2 continuous=1 prismatic=1 fixed=2 
+PASS  5.3 Limits/inertia/collision     5 inertial, 5 collision blocks
+PASS  5.4 Joint states move TF         tool0 [-0.043, -0.010, 0.824] -> [-0.543, -0.003, 0.591]
+PASS  6.1 Controllers loaded           effort_controller(inactive) gripper_controller(active) arm_controller(active) velocity_controller(inactive) joint_state_broadcaster(active) 
+PASS  6.2 Command interfaces           12 (position+velocity+effort x 4 joints)
+PASS  6.3 Position (trajectory)        goal [0.6,-0.9] -> shoulder=0.6 elbow=-0.9
+PASS  6.4 Velocity interface           wrist 1.0 rad/s for ~3 s: 1.5 -> 4.62
+PASS  6.5 Effort interface             -15 Nm on shoulder (lifts against gravity): 1.571 -> -0.604 rad
+RESULT: 9/9 passed
+PASS             suite:test_arm_control   all tests passed
+>>> test_nav_slam
+PASS  7.0 robot_localization EKF     /odometry/filtered (odom + imu fused)
+      PASS  goal 1 (5.8,-0.2)  result=SUCCEEDED  final=(5.56,-0.17) error=0.24 m  planned path=5.97 m
+      PASS  goal 2 (0.5,6.0)  result=SUCCEEDED  final=(0.51,5.90) error=0.10 m  planned path=11.65 m
+PASS  7.1 Path planning + navigation 2/2 goals reached (B requires planning around the divider wall)
+PASS  7.2 SLAM mapping (/map)          width: 160   height: 160 
+FAIL  7.3 Obstacle detection         no lethal cells
+PASS  7.4 Map saved                  /root/robotics_lab/mobile_robot/maps/lab_world.{pgm,yaml}
+      PASS  goal 1 (4.0,1.0)  result=SUCCEEDED  final=(3.85,1.06) error=0.17 m  planned path=5.12 m
+PASS  7.5 AMCL localization + nav    goal reached on saved map
+PASS  7.6 AMCL pose published        /amcl_pose in map frame
+RESULT: 6/7 passed
+FAIL             suite:test_nav_slam      see above
+>>> test_humanoid
+PASS  12.1 Humanoid URDF valid         root world, 26 links
+PASS  12.2 Degrees of freedom          21 revolute joints, total mass 15.4 kg
+PASS  12.3 Mock hardware poses         t_pose, wave, squat, home all SUCCEEDED (knee back to 0.0)
+PASS  12.4 Gazebo physics squat        target knee 1.9/hip -1.0 -> knee=1.899 hip=-1.0 (on stand)
+RESULT: 4/4 passed
+PASS             suite:test_humanoid      all tests passed
+================================================================================
+SUMMARY: 23 PASS, 1 FAIL, 0 NOT INSTALLED, 5 NOT APPLICABLE   (report: /root/robotics_lab/documentation/test_results/verify_e1431b7d5dba_20261206_190916.txt)

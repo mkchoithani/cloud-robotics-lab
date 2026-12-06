@@ -10,6 +10,8 @@ REPORT=$OUTDIR/verify_$(hostname)_$(date +%Y%m%d_%H%M%S).txt
 exec > >(tee "$REPORT") 2>&1
 set +u; [ -f /opt/ros/jazzy/setup.bash ] && source /opt/ros/jazzy/setup.bash; [ -f "$LAB/ros2_ws/install/setup.bash" ] && source "$LAB/ros2_ws/install/setup.bash"; set -u
 export ROS_DOMAIN_ID=77 DISPLAY=${DISPLAY:-:1}
+PKGS=$(ros2 pkg list 2>/dev/null || true)
+haspkg(){ printf "%s\n" "$PKGS" | grep -qx "$1"; }
 P=0; F=0; NI=0; NA=0
 row(){ printf '%-16s %-24s %s\n' "$1" "$2" "$3"; case $1 in PASS) P=$((P+1));; FAIL) F=$((F+1));; "NOT INSTALLED") NI=$((NI+1));; *) NA=$((NA+1));; esac; }
 have(){ command -v "$1" >/dev/null 2>&1; }
@@ -21,29 +23,29 @@ python3 -c 'import sys; assert sys.version_info[:2]==(3,12); print("ok")' >/dev/
 TD=$(mktemp -d); printf '#include <iostream>\nint main(){std::cout<<"ok";}\n' > $TD/a.cpp; printf '#include <stdio.h>\nint main(){printf("ok");}\n' > $TD/a.c
 g++ -std=c++17 $TD/a.cpp -o $TD/a && gcc $TD/a.c -o $TD/b && [ "$($TD/a)$($TD/b)" = okok ] && row PASS "GCC/G++" "compiled+ran C and C++17 ($(g++ -dumpfullversion))" || row FAIL "GCC/G++" "compile test failed"
 printf 'cmake_minimum_required(VERSION 3.10)\nproject(t CXX)\nadd_executable(t a.cpp)\n' > $TD/CMakeLists.txt
-(cd $TD && cmake -S . -B b >/dev/null 2>&1 && cmake --build b >/dev/null 2>&1 && ./b/t | grep -q ok) && row PASS "CMake" "configured+built ($(cmake --version | head -1 | awk '{print $3}'))" || row FAIL "CMake" "build test failed"; rm -rf $TD
+(cd $TD && cmake -S . -B cmake_build >/dev/null 2>&1 && cmake --build cmake_build >/dev/null 2>&1 && ./cmake_build/t | grep -q ok) && row PASS "CMake" "configured+built ($(cmake --version | head -1 | awk '{print $3}'))" || row FAIL "CMake" "build test failed"; rm -rf $TD
 have git && row PASS "Git" "$(git --version)" || row "NOT INSTALLED" "Git" "-"
 if [ -d /opt/ros/jazzy ]; then
-  [ "${ROS_DISTRO:-}" = jazzy ] && ros2 pkg list >/dev/null 2>&1 && row PASS "ROS 2 Jazzy" "rclcpp $(ros2 pkg xml rclcpp -t version), $(ros2 pkg list | wc -l) packages" || row FAIL "ROS 2 Jazzy" "ros2 CLI not working"
+  [ "${ROS_DISTRO:-}" = jazzy ] && ros2 pkg list >/dev/null 2>&1 && row PASS "ROS 2 Jazzy" "rclcpp $(ros2 pkg xml rclcpp -t version), $(printf "%s\n" "$PKGS" | wc -l) packages" || row FAIL "ROS 2 Jazzy" "ros2 CLI not working"
 else row "NOT INSTALLED" "ROS 2 Jazzy" "/opt/ros/jazzy missing"; fi
 have colcon && colcon version-check >/dev/null 2>&1; have colcon && row PASS "Colcon" "$(colcon version-check 2>/dev/null | grep -m1 colcon-core | awk '{print $1, $2}' || echo installed)" || row "NOT INSTALLED" "Colcon" "-"
 have rosdep && rosdep resolve rclcpp --rosdistro jazzy >/dev/null 2>&1 && row PASS "Rosdep" "resolves keys (rclcpp)" || { have rosdep && row FAIL "Rosdep" "rosdep resolve failed (run rosdep update)" || row "NOT INSTALLED" "Rosdep" "-"; }
 if have gz; then V=$(gz sim --version 2>/dev/null | head -1)
   timeout 60 gz sim -s -r --iterations 500 empty.sdf >/dev/null 2>&1 && echo "$V" | grep -q 'version 8' && row PASS "Gazebo Harmonic" "$V, 500 headless iterations" || row FAIL "Gazebo Harmonic" "$V; headless run failed"
 else row "NOT INSTALLED" "Gazebo Harmonic" "-"; fi
-ros2 pkg list 2>/dev/null | grep -qx ros_gz_bridge && ros2 pkg list | grep -qx ros_gz_sim && ros2 pkg list | grep -qx ros_gz_image && row PASS "ros_gz" "ros_gz_sim/bridge/image/interfaces present" || row "NOT INSTALLED" "ros_gz" "-"
+haspkg ros_gz_bridge && haspkg ros_gz_sim && haspkg ros_gz_image && row PASS "ros_gz" "ros_gz_sim/bridge/image/interfaces present" || row "NOT INSTALLED" "ros_gz" "-"
 if have rviz2; then
   if xdpyinfo -display "$DISPLAY" >/dev/null 2>&1; then (timeout 12 rviz2 >/tmp/rviz_check.log 2>&1 &); sleep 8; pgrep -x rviz2 >/dev/null && row PASS "RViz 2" "started on remote desktop $DISPLAY ($(glxinfo -display $DISPLAY 2>/dev/null | grep -m1 'OpenGL renderer' | cut -d: -f2 | xargs))" || row FAIL "RViz 2" "exited: $(tail -1 /tmp/rviz_check.log)"; pkill -x rviz2 2>/dev/null
   else row FAIL "RViz 2" "installed, but no desktop on $DISPLAY (run start_desktop.sh)"; fi
 else row "NOT INSTALLED" "RViz 2" "-"; fi
 X=$(ros2 pkg prefix lab_arm 2>/dev/null)/share/lab_arm/urdf/arm.urdf.xacro
 [ -f "$X" ] && xacro "$X" > /tmp/v_arm.urdf 2>/dev/null && check_urdf /tmp/v_arm.urdf >/dev/null 2>&1 && row PASS "URDF/Xacro" "xacro+check_urdf on lab_arm" || row FAIL "URDF/Xacro" "xacro/check_urdf failed (is the workspace built?)"
-ros2 pkg list 2>/dev/null | grep -qx tf2_ros && python3 -c "import tf2_ros" 2>/dev/null && row PASS "TF2" "tf2_ros (C++ + Python) importable" || row "NOT INSTALLED" "TF2" "-"
-C=0; for p in controller_manager joint_state_broadcaster joint_trajectory_controller velocity_controllers effort_controllers position_controllers gz_ros2_control mock_components; do ros2 pkg list 2>/dev/null | grep -qx $p && C=$((C+1)); done
-[ $C = 8 ] && row PASS "ROS 2 Control" "8/8 packages (incl. gz_ros2_control, mock_components)" || row "NOT INSTALLED" "ROS 2 Control" "$C/8 packages"
-ros2 pkg list 2>/dev/null | grep -qx nav2_bringup && ros2 pkg list | grep -qx nav2_amcl && ros2 pkg list | grep -qx nav2_map_server && row PASS "Navigation2" "nav2_bringup, amcl, map_server present" || row "NOT INSTALLED" "Navigation2" "-"
-ros2 pkg list 2>/dev/null | grep -qx slam_toolbox && row PASS "SLAM Toolbox" "present" || row "NOT INSTALLED" "SLAM Toolbox" "-"
-ros2 pkg list 2>/dev/null | grep -qx robot_localization && row PASS "robot_localization" "present" || row "NOT INSTALLED" "robot_localization" "-"
+haspkg tf2_ros && python3 -c "import tf2_ros" 2>/dev/null && row PASS "TF2" "tf2_ros (C++ + Python) importable" || row "NOT INSTALLED" "TF2" "-"
+C=0; for p in controller_manager hardware_interface joint_state_broadcaster joint_trajectory_controller velocity_controllers effort_controllers position_controllers gz_ros2_control; do haspkg $p && C=$((C+1)); done
+[ $C = 8 ] && row PASS "ROS 2 Control" "8/8 packages (incl. gz_ros2_control; mock hardware via hardware_interface)" || row "NOT INSTALLED" "ROS 2 Control" "$C/8 packages"
+haspkg nav2_bringup && haspkg nav2_amcl && haspkg nav2_map_server && row PASS "Navigation2" "nav2_bringup, amcl, map_server present" || row "NOT INSTALLED" "Navigation2" "-"
+haspkg slam_toolbox && row PASS "SLAM Toolbox" "present" || row "NOT INSTALLED" "SLAM Toolbox" "-"
+haspkg robot_localization && row PASS "robot_localization" "present" || row "NOT INSTALLED" "robot_localization" "-"
 if have nvidia-smi && nvidia-smi -L >/dev/null 2>&1; then
   row PASS "GPU visibility" "$(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader)"
   DRV=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader); [ "$(printf '%s\n' 595.58.03 $DRV | sort -V | head -1)" = 595.58.03 ] && row PASS "NVIDIA driver" "$DRV (Isaac Sim 6.2 recommends >= 595.58.03)" || row FAIL "NVIDIA driver" "$DRV < 595.58.03"

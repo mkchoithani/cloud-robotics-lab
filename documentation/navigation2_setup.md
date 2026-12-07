@@ -19,7 +19,7 @@ Installed: `navigation2`, `nav2_bringup` (map_server, AMCL, planners, controller
 
 In RViz: **2D Pose Estimate** sets AMCL's start pose; **2D Goal Pose** sends a navigation goal.
 
-## Verified (scripts/tests/test_nav_slam.sh, 7/7 PASS on the first run)
+## Verified (scripts/tests/test_nav_slam.sh, 7/7 PASS; re-verified 2026-12-07 with automatic start-up retry)
 | Test | Result |
 |---|---|
 | robot_localization EKF | `/odometry/filtered` published |

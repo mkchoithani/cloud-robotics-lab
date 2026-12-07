@@ -47,6 +47,7 @@
 | Symptom | Cause | Fix |
 |---|---|---|
 | navigation never starts; `ros2 lifecycle get /bt_navigator` says `unconfigured`; endless "Timed out waiting for transform … map" | intermittent Nav2 start-up hang: the lifecycle manager process runs but never configures the servers (seen once in ~6 runs) | stop everything, `fastdds shm clean`, relaunch. `test_nav_slam.sh` now waits for `active` and relaunches once automatically |
+| Nav2 "never active" in AMCL mode | the navigation servers can't finish activating until AMCL has an initial pose | wait for the `amcl` node instead, then set the initial pose (RViz "2D Pose Estimate" or `nav_goals.py`) |
 | `/amcl_pose` "missing" | AMCL publishes only when it updates, i.e. while the robot moves | listen while driving (the test counts updates during the drive) |
 
 ## ros2_control

@@ -19,17 +19,19 @@ trap stop_all EXIT
 fastdds shm clean >/dev/null 2>&1 || true
 # Nav2 occasionally hangs at start-up (lifecycle manager never configures the servers). Wait for
 # bt_navigator to become active; if it doesn't within the limit, relaunch once.
-nav2_active(){ for i in $(seq 1 $1); do timeout 8 ros2 lifecycle get /bt_navigator 2>/dev/null | grep -q '^active' && return 0; sleep 3; done; return 1; }
-launch_nav(){ # $1 = launch file, $2 = log, rest = args
-  local f=$1 log=$2; shift 2
+# $2 = lifecycle node to wait for. In SLAM mode that's bt_navigator; in AMCL mode it's amcl, because the
+# navigation servers can only finish activating after AMCL has an initial pose (nav_goals.py sets it).
+nav2_active(){ for i in $(seq 1 $1); do timeout 8 ros2 lifecycle get "/$2" 2>/dev/null | grep -q '^active' && return 0; sleep 3; done; return 1; }
+launch_nav(){ # $1 = launch file, $2 = log, $3 = node to wait for, rest = launch args
+  local f=$1 log=$2 node=$3; shift 3
   for attempt in 1 2; do
     ros2 launch lab_diffbot "$f" "$@" > "$log" 2>&1 &
-    nav2_active 40 && { [ $attempt = 2 ] && echo "      (Nav2 needed a relaunch: start-up hang on attempt 1)"; return 0; }
-    echo "      Nav2 not active after ~2 min (attempt $attempt) - restarting the stack"; stop_all; fastdds shm clean >/dev/null 2>&1 || true
+    nav2_active 40 "$node" && { [ $attempt = 2 ] && echo "      (Nav2 needed a relaunch: start-up hang on attempt 1)"; return 0; }
+    echo "      $node not active after ~2 min (attempt $attempt) - restarting the stack"; stop_all; fastdds shm clean >/dev/null 2>&1 || true
   done; return 1; }
 
 # ---- mapping + navigation ----
-launch_nav slam_nav.launch.py /tmp/nav_slam.log || fail "7.x Nav2 start-up" "Nav2 never became active (see /tmp/nav_slam.log)"
+launch_nav slam_nav.launch.py /tmp/nav_slam.log bt_navigator || fail "7.x Nav2 start-up" "Nav2 never became active (see /tmp/nav_slam.log)"
 timeout 15 ros2 topic echo --once /odometry/filtered nav_msgs/msg/Odometry 2>/dev/null | grep -q 'frame_id: odom' \
   && pass "7.0 robot_localization EKF" "/odometry/filtered (odom + imu fused)" || fail "7.0 robot_localization EKF" "no /odometry/filtered"
 OUT=$(timeout -k 10 600 python3 "$D/nav_goals.py" slam_toolbox 5.8,-0.2 0.5,6.0 2>&1 | grep -E '^(PASS|FAIL)')
@@ -45,7 +47,7 @@ ros2 run nav2_map_server map_saver_cli -f "$MAPS/lab_world" --ros-args -p use_si
 stop_all
 
 # ---- localization on the saved map (AMCL + map_server) ----
-launch_nav localization_nav.launch.py /tmp/nav_loc.log map:="$MAPS/lab_world.yaml" || fail "7.x Nav2 start-up (AMCL)" "Nav2 never became active (see /tmp/nav_loc.log)"
+launch_nav localization_nav.launch.py /tmp/nav_loc.log amcl map:="$MAPS/lab_world.yaml" || fail "7.x Nav2 start-up (AMCL)" "Nav2 never became active (see /tmp/nav_loc.log)"
 OUT2=$(timeout -k 10 400 python3 "$D/nav_goals.py" amcl 4.0,1.0 2>&1 | grep -E '^(PASS|FAIL|AMCL_POSE_COUNT)')
 AC=$(echo "$OUT2" | awk '/AMCL_POSE_COUNT/{print $2}'); OUT2=$(echo "$OUT2" | grep -v AMCL_POSE_COUNT)
 echo "$OUT2" | sed 's/^/      /'

@@ -51,3 +51,11 @@ The test now cleans Fast DDS shared memory, waits for `bt_navigator` to be `acti
 At ~21:40 UTC this pod was terminated outside this session: another Claude session cleaning up its own lab
 removed all pods and the `~/.ssh/config` entries. Lesson for teams: a "destroy" step must only delete the pods
 it created (by pod id), never "all pods".
+
+## Follow-up 2026-12-07 (CPU pod nr5jr7p2oj2tfi, rebuilt by the skill: 19 PASS / 0 FAIL)
+test_nav_slam.sh with the hardened start-up logic: **7/7 PASS**
+- EKF; goal 1 SUCCEEDED (0.25 m error); goal 2 SUCCEEDED (0.06 m error, path 10.73 m around the divider)
+- map 160×160; 1329 lethal cells in the global costmap; map saved
+- AMCL navigation on the saved map SUCCEEDED (0.23 m); 25 `/amcl_pose` updates during the drive
+One intermediate run failed because the start-up check waited for `bt_navigator` in AMCL mode, which can't activate
+until AMCL has an initial pose. The test now waits for `amcl` in that mode.

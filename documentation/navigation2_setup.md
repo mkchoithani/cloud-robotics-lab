@@ -25,7 +25,7 @@ In RViz: **2D Pose Estimate** sets AMCL's start pose; **2D Goal Pose** sends a n
 | robot_localization EKF | `/odometry/filtered` published |
 | path planning + autonomous navigation (SLAM running) | goal 1 (5.8, −0.2): SUCCEEDED, 0.23 m error, path 5.97 m. Goal 2 (0.5, 6.0): SUCCEEDED, 0.10 m error, path **11.65 m** (planned around the divider wall; straight line ≈ 8.3 m) |
 | mapping | `/map` 160 × 160 cells |
-| obstacle detection | 18 lethal cells in the local costmap |
+| obstacle detection | ~1300 lethal cells in the global costmap (walls + obstacles) |
 | map saved | `mobile_robot/maps/lab_world.pgm` + `.yaml` (on your Mac too) |
 | AMCL localization + navigation on the saved map | goal (4.0, 1.0) SUCCEEDED, 0.11 m error |
 | AMCL pose | `/amcl_pose` in the map frame |

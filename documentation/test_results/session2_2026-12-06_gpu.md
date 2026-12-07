@@ -45,7 +45,7 @@ Run 1 (this pod): 6/7.
 
 Run 2: Nav2 hung at start-up (lifecycle manager never configured the servers; intermittent).
 The test now cleans Fast DDS shared memory, waits for `bt_navigator` to be `active`, and relaunches once.
-**Not yet re-verified:** the pod was terminated before run 3 (see below).
+Re-verified 7/7 on 2026-12-07 (see the follow-up below).
 
 ## Note
 At ~21:40 UTC this pod was terminated outside this session: another Claude session cleaning up its own lab
